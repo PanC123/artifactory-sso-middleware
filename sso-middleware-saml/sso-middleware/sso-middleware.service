@@ -1,5 +1,5 @@
 [Unit]
-Description=JFrog SSO Middleware V3 (SAML IdP bridge to CAS)
+Description=JFrog SSO Middleware (SAML IdP bridge to CAS)
 After=network-online.target artifactory.service
 Wants=network-online.target
 

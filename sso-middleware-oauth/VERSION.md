@@ -1,12 +1,12 @@
-# v2.0.0 版本说明（2026-11-17）
+# OAuth 中转方案 — 实现记录
 
 ## 主题
 
-架构大版本：**去掉 realm 插件，改用 Artifactory 原生 OAuth SSO**。中台伪装成标准 OIDC Provider 桥接 CAS，浏览器端、Artifactory 认证链完全原生。
+方案主题：**不装 realm 插件，改用 Artifactory 原生 OAuth SSO**。中台伪装成标准 OIDC Provider 桥接 CAS，浏览器端、Artifactory 认证链完全原生。
 
-## 与 v1.x 的本质区别
+## 与 Realm 方案的区别
 
-| 项 | v1.x | v2.0.0 |
+| 项 | Realm 方案 | OAuth 方案 |
 |---|---|---|
 | Artifactory 认证 | 自定义 `ssoRealm.groovy` 验 HMAC 令牌 | 原生 OAuth Provider（Type=OpenID），零插件 |
 | 会话建立 | 中台调 UI login 接口 + 透传 Cookie | Artifactory 原生 OAuth 流程自己发会话 |
@@ -24,7 +24,7 @@
 - **id_token（关键）**：反编译 `OAuthOpenIDConnectProvider.getToken()` 确认 Artifactory 强制要求——id_token 恰好两个点（JWT 三段），第 2 段 base64 解码后读 `sub`/`email`/`preferred_username`，**不验签**。
 - **授权码**：60 秒一次性内存存储；redirect_uri 白名单前缀 `<base>/artifactory/api/oauth2/loginResponse`（无尾部斜杠）；client_secret Basic/body 兼容。
 - **全自动跳保留**：`/` → `/sso` → authorize → CAS；登出链路（XHR 清本地 + 主导航 `/sso/logout` → CAS 清 TGC）不变。
-- **realm 删除**：`ssoRealm.groovy` 从插件目录移除（服务器备份 `.v1.bak`），插件 reload 卸载。
+- **不装 realm 插件**：`ssoRealm.groovy` 不放进插件目录，无需插件 reload。
 
 ## 关键配置
 
@@ -59,7 +59,7 @@ Artifactory OAuth Provider（UI 手工配）：Provider Type=OpenID、Name=`CAS 
 做了对抗性安全 review 并修复可直接在代码/配置层处理的问题：
 
 - **已修**：redirect_uri 用 URL 解析精确校验（原 `HasPrefix` 可被路径穿越绕过）；client_id/secret 启动必填 + 无条件校验（原漏配会 fail-open）；过期会话/授权码/限流记录后台清理（原无清理会内存增长）；state 日志改 SHA256 指纹；userinfo 只收 Bearer header；nginx XFP 固定 https；删除死代码 `sessionInfo`/`parseJWT`。
-- **上线前必须处理**（见 `docs/部署和使用手册.md` 第 6 节）：① `cas_tls_verify=false` 改 true（MITM 可伪造 CAS 响应冒充任意用户，最高风险）；② 更换演示 client_secret；③ 处理 v1.x 老用户绑定。
+- **上线前必须处理**（见 `docs/部署和使用手册.md` 第 6 节）：① `cas_tls_verify=false` 改 true（MITM 可伪造 CAS 响应冒充任意用户，最高风险）；② 更换演示 client_secret；③ 处理旧方案遗留的同名账号绑定。
 - **建议加固**：中台改非 root 运行、授权码绑定 redirect_uri、安全头全覆盖、CAS systemd 托管。
 
 ## 登出后重新登录 state mismatch 根治（2026-11-17 追加）
@@ -82,9 +82,9 @@ Artifactory OAuth Provider（UI 手工配）：Provider Type=OpenID、Name=`CAS 
 - **权衡**：无状态 code 在 60s 内理论可重复兑换（需 client_secret + HTTPS，且仍是同一用户，无法提权）；严格一次性需 Redis 共享状态（备选方案）。
 - **已验证**：两实例（9000/9001）交叉流程 authorize→A、回调→B、token→A、userinfo→B 全链路成功；单节点与单元测试均通过。
 
-## 归档内容
+## 目录内容
 
-`sso-middleware/`（main.go/config/artifactory.conf/go.mod/service/snippets/stateless_test.go）、`docs/`（设计文档 + 用户手册）、本 VERSION.md。
+`sso-middleware/`（main.go/config/artifactory.conf/go.mod/service/snippets/stateless_test.go）、`docs/`（设计文档 + 部署和使用手册 + API 接口设计与返回）、`secrets/`（配置模板）、本 VERSION.md。
 
 ## 同名账号绑定限制调研（2026-11-17 第七轮，仅文档，未改代码）
 
@@ -128,9 +128,9 @@ Artifactory OAuth Provider（UI 手工配）：Provider Type=OpenID、Name=`CAS 
 - **代码清理**：删除无调用的 `appLogger.Debug` 方法、`startOAuth` 匿名结构体里未读的 `Name`/`Type` 字段。保留的 Config 字段均有读取（含 JSON tag 派生的 service_url/post_logout_url）。
 - **HA review 确认**：无状态设计可多节点；硬约束=同 hmac.key + config 语义一致 + NTP 时钟同步（code 60s）+ CAS service 注册。新增提醒：nginx `X-Forwarded-For=$remote_addr` 在 LB 场景会取到 LB IP 导致限流失真，需按实际 LB 配 `set_real_ip_from`/`real_ip_header`。
 
-- 不含密钥（`hmac.key`）、不含二进制（源码已验证可交叉编译）；
-- realm 插件不在归档内（v2.0.0 已删除，回滚用服务器 `.v1.bak` 或 v1.1.0 归档）；
-- 回滚 v1.x 需用对应版本 config（字段不同）+ 恢复 realm 插件 + 恢复文案 sub_filter。
+- 不含密钥（`hmac.key`）与二进制（源码已验证可交叉编译）；
+- 不含 realm 插件（本方案不装插件，Realm 方案见 `sso-middleware-realm/` 目录）；
+- 三个方案之间不存在回退或就地切换，换方案需卸载后重新安装。
 
 ## 遗留
 

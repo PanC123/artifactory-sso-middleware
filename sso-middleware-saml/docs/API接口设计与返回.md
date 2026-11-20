@@ -1,4 +1,4 @@
-# V3 接口设计与返回（SAML IdP）
+# 接口设计与返回（SAML IdP 方案）
 
 中台伪装成 SAML IdP，对 Artifactory（SP）和浏览器提供以下端点。所有端点挂 `/sso` 前缀，经 nginx 反代到中台 9002。CAS 侧接口见仓库根目录 docs/CAS-API.md。
 

@@ -1,14 +1,14 @@
-# v3.0.0 — SAML 中转（2026-11-20）
+# SAML 中转方案 — 实现记录
 
-把 V2 的 OAuth 中台换成 SAML 中转：中台伪装成 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 作为 SP，后端桥接 CAS。V2（OAuth）完整保留在 archive/v2.0.0 和 9000 端口，可回退。
+SAML 中转：中台伪装成 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 作为 SP，后端桥接 CAS。本文件记录实现特性、验证结论与踩坑；版本演进见 git tag 与提交历史。
 
 ## 目录与部署
 
-- 源码：工作区 `sso-middleware-v3/`（main.go / saml.go / handlers.go / saml_test.go）
+- 源码：`sso-middleware/`（main.go / saml.go / handlers.go / saml_test.go）
 - 服务：`sso-middleware-v3`，监听 127.0.0.1:9002，二进制 `/opt/sso-middleware-v3/sso-middleware-v3`
 - 配置：`/etc/sso-middleware-v3/config.json`
 - 签名密钥：`/etc/sso-middleware-v3/saml.key`（RSA 2048，600）+ `saml.crt`（自签 10 年）
-- nginx：`/sso` 反代 9002；无 session 302 到 `/sso/saml/spinitiated`（V2 是 `/sso`）
+- nginx：`/sso` 反代 9002；无 session 302 到 `/sso/saml/spinitiated`
 - Artifactory SAML SSO：Display Name=cas，Login/Logout/EntityID 指向中台，证书=签名证书，Email Attribute=email，开 Auto Create + Auto Redirect
 
 ## 五个端点

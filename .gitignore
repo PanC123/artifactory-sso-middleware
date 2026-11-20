@@ -15,6 +15,7 @@ config.local.json
 # 编译产物（源码目录 sso-middleware/ 必须保留，不能裸写目录名）
 *.bin
 *.pid
+sso-middleware*/sso-middleware/sso-middleware
 
 # 本地环境
 .DS_Store

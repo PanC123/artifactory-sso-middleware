@@ -1,4 +1,4 @@
-# V1 接口设计与返回（Realm 插件方案）
+# 接口设计与返回（Realm 插件方案）
 
 中台把 CAS 认证转换成 Artifactory 内部登录，配合自定义 realm 插件验签建号。以下是对浏览器和前端暴露的端点。CAS 侧接口见仓库根目录 docs/CAS-API.md。
 
@@ -66,7 +66,7 @@ Artifactory 的 realm 插件拦截这个登录请求，用共享 HMAC 密钥验�
 
 ## 4. GET /sso/login-related
 
-给 Artifactory 前端提供 SSO 按钮链接。V1 方案里中台伪造这个响应来显示"CAS 统一登录"按钮。
+给 Artifactory 前端提供 SSO 按钮链接。Realm 方案里中台伪造这个响应来显示"CAS 统一登录"按钮。
 
 请求：无参数。
 

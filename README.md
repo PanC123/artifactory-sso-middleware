@@ -1,14 +1,14 @@
 # Artifactory SSO 中台
 
-Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。项目演进有三个方案，按目录区分，各自独立、互不干扰，统一在 `master` 分支维护。
+Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。三个方案按目录区分，各自独立、互不干扰，统一在 `master` 分支维护。版本通过 git tag 管理，不在文档里标注版本号。
 
 ## 三个方案
 
-| 目录 | 方案 | 状态 | 说明 |
-|---|---|---|---|
-| `sso-middleware-realm/` | Realm 插件 | v1.1.0，已上线 | Artifactory 自定义 Groovy realm 插件验 HMAC，中台签令牌。前端有改动，升级兼容性差 |
-| `sso-middleware-oauth/` | OAuth 中转 | v2.0.0，已上线 | 中台伪装 OIDC Provider，Artifactory 用原生 OAuth SSO 对接，零插件。id_token 不验签 |
-| `sso-middleware-saml/` | SAML 中转 | v3.0.0，已上线 | 中台伪装 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 对接，零插件。签名用 X.509 + exclusive c14n |
+| 目录 | 方案 | 说明 |
+|---|---|---|
+| `sso-middleware-realm/` | Realm 插件 | Artifactory 自定义 Groovy realm 插件验 HMAC，中台签令牌。前端有改动，升级兼容性差 |
+| `sso-middleware-oauth/` | OAuth 中转 | 中台伪装 OIDC Provider，Artifactory 用原生 OAuth SSO 对接，零插件。id_token 不验签 |
+| `sso-middleware-saml/` | SAML 中转 | 中台伪装 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 对接，零插件。签名用 X.509 + exclusive c14n |
 
 三个方案的核心思路一致：**中台伪装成 Artifactory 原生支持的认证协议 Provider，后端桥接 CAS**，浏览器端与 Artifactory 认证链保持原生，不侵入前端磁盘文件。
 
@@ -17,9 +17,9 @@ Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。项目演进有�
 ```
 .
 ├── docs/                      公共文档（CAS 接口规范、安全须知、共享约定）
-├── sso-middleware-realm/      v1 Realm 插件方案（完整快照）
-├── sso-middleware-oauth/      v2 OAuth 中转方案（完整快照）
-└── sso-middleware-saml/       v3 SAML 中转方案（完整快照）
+├── sso-middleware-realm/      Realm 插件方案（完整快照）
+├── sso-middleware-oauth/      OAuth 中转方案（完整快照）
+└── sso-middleware-saml/       SAML 中转方案（完整快照）
 
 每个方案目录内：
 ├── sso-middleware/            中台源码（Go）与配置模板
@@ -31,7 +31,7 @@ Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。项目演进有�
 
 ## 选型建议
 
-新部署建议用 **v3（SAML）** 或 **v2（OAuth）**，两者都是零插件方案，Artifactory 升级时前端无需重装补丁。v1（realm）依赖自定义插件和前端改动，仅作历史参考。
+新部署建议用 **SAML** 或 **OAuth** 方案，两者都是零插件方案，Artifactory 升级时前端无需重装补丁。Realm 方案依赖自定义插件和前端改动，仅作历史参考。
 
 - OAuth 方案：配置简单，不验签 id_token，但依赖 Artifactory 特定内部行为（loginRequestPlatform）
 - SAML 方案：标准协议、强制验签、安全性更好，但签名和 c14n 坑较多（见该目录文档）
@@ -46,7 +46,7 @@ Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。项目演进有�
 
 ## 外部依赖
 
-- Go 1.20+；v3 依赖 `goxmldsig` 和 `etree`（`go mod tidy` 拉取）
+- Go 1.20+；SAML 方案依赖 `goxmldsig` 和 `etree`（`go mod tidy` 拉取）
 - Artifactory 7.x（Enterprise 订阅，SAML/OAuth SSO 需对应许可证）
 - CAS 6.4+（serviceValidate 端点）
 - nginx（反代 + 登录态判断）

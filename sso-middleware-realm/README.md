@@ -1,9 +1,9 @@
-# Artifactory SSO 中台 — v1.x (Realm 插件方案)
+# Artifactory SSO 中台 — Realm 插件方案
 
 本目录是该方案的完整快照。仓库总览与公共文档见仓库根目录的 README.md 和 docs/。
 
 ```bash
-# 当前版本：v1.1.0
+# 当前方案：Realm 插件
 # 部署前务必阅读本目录 SECURITY.md 与仓库根目录 docs/SECURITY.md
 ```
 

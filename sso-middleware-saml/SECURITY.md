@@ -10,13 +10,13 @@
 2. **密钥权限**：HMAC 密钥和 SAML 签名私钥权限设为 `600`，仅服务运行用户可读。私钥泄露等于 SSO 体系被攻破。
 3. **运行用户**：中台当前以 root 运行，建议改专用用户，并只授权其读取所需密钥文件。
 4. **OAuth Secret / SAML 证书**：使用高熵随机值，不要沿用模板里的示例值。更换 OAuth secret 时同步更新 Artifactory Provider 配置；更换 SAML 证书时同步更新 Artifactory SAML SSO 配置和 metadata。
-5. **多节点密钥一致**：负载均衡多节点部署时，所有节点必须分发同一把 HMAC 密钥（v1/v2/v3）和同一对 SAML 签名密钥（v3），否则验签和状态解码失败。
+5. **多节点密钥一致**：负载均衡多节点部署时，所有节点必须分发同一把 HMAC 密钥和同一对 SAML 签名密钥，否则验签和状态解码失败。
 
 ## 各方案特有风险
 
-- **v1（realm）**：依赖前端注入和自定义插件，Artifactory 升级可能破坏补丁。HMAC 令牌需确保 nonce 去重生效。
-- **v2（OAuth）**：id_token 不验签（Artifactory 内部行为），安全性依赖中台到 Artifactory 的可信通道；redirect_uri 必须精确校验防路径穿越；state 需防覆盖。
-- **v3（SAML）**：签名必须用 exclusive c14n（否则 OpenSAML 验签 digest 不一致）；必须验 Assertion 级签名；需校验 AuthnRequest 的 Issuer 和 ACS，防签名断言被投到外部服务器；自动提交表单字段需 HTML 转义。
+- **Realm 方案**：依赖前端注入和自定义插件，Artifactory 升级可能破坏补丁。HMAC 令牌需确保 nonce 去重生效。
+- **OAuth 方案**：id_token 不验签（Artifactory 内部行为），安全性依赖中台到 Artifactory 的可信通道；redirect_uri 必须精确校验防路径穿越；state 需防覆盖。
+- **SAML 方案**：签名必须用 exclusive c14n（否则 OpenSAML 验签 digest 不一致）；必须验 Assertion 级签名；需校验 AuthnRequest 的 Issuer 和 ACS，防签名断言被投到外部服务器；自动提交表单字段需 HTML 转义。
 
 ## 已做的安全加固
 

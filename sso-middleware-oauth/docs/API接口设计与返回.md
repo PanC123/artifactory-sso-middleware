@@ -1,4 +1,4 @@
-# V2 接口设计与返回（OAuth/OIDC Provider）
+# 接口设计与返回（OAuth/OIDC Provider 方案）
 
 中台伪装成 OIDC Provider，Artifactory 用原生 OAuth SSO 对接。以下是对 Artifactory 和浏览器暴露的端点。CAS 侧接口见仓库根目录 docs/CAS-API.md。
 
