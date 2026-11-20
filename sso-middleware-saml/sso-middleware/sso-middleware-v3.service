@@ -1,0 +1,23 @@
+[Unit]
+Description=JFrog SSO Middleware V3 (SAML IdP bridge to CAS)
+After=network-online.target artifactory.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/opt/sso-middleware-v3/sso-middleware-v3 /etc/sso-middleware-v3/config.json
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sso-middleware-v3
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/etc/sso-middleware-v3 /etc/sso-middleware
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

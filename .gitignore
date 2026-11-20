@@ -1,0 +1,32 @@
+# 密钥与证书（绝不入库）
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+*.crt
+!*.crt.example
+
+# 真实配置（只提交 config.json 模板，占位符版本）
+config.local.json
+*.local.conf
+
+# 运行时产物
+# 编译产物（源码目录 sso-middleware/ 必须保留，不能裸写目录名）
+*.bin
+*.pid
+
+# 本地环境
+.DS_Store
+.idea/
+.vscode/
+.workbuddy/
+
+# 临时文件
+*.bak
+*.bak-*
+*.tmp
+*~
+
+# 原始代码
+sso-realm
