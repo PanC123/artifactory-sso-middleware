@@ -27,6 +27,7 @@ SAML 中转：中台伪装成 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 作�
 4. **签哪个签名**：反编译 `SamlResolver.verifySamlLoginResponse` 确认验的是 `getFirstAssertion().getSignature()`（Assertion 级），不是 Response 级。只签 Assertion。
 5. **exclusive c14n（最重要）**：goxmldsig 默认 c14n11，签名时基于 etree 内存树算 digest，Artifactory/OpenSAML 解析后重新规范化，命名空间上下文不同 → digest 不一致 → `Failed to verify response signature`（日志 Expected≠Actual）。解法：`signCtx.Canonicalizer = MakeC14N10ExclusiveCanonicalizerWithPrefixList("")`。用 Artifactory 自带 Santuario（xmlsec-2.2.3.jar）写验证程序实测 `valid=true`。
 6. **goxmldsig 签名 API**：`SignEnveloped` 返回带签名的**副本**，不改原元素；必须把副本放回文档。构造元素时用 `resp.CreateElement` 让其在 Response 上下文里。
+7. **登出后点“返回”卡死（bfcache）**：登出后浏览器“返回”会从 bfcache 直接恢复登出前的 Artifactory 页面，JS 状态是已登录但会话已清 → API 全部失败、页面转圈（Network 面板为空）。解法：nginx 给 UI 页面（`/ui/` 排除 api/js/css/img/login）加 `Cache-Control: no-store`，后退时重新请求→无 session→跳 CAS。见部署手册 5.1。登出时的 `cancel` 请求是主导航取消在途 XHR，正常现象。
 
 ## 验证
 
