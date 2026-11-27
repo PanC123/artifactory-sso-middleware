@@ -7,7 +7,7 @@
 ## 部署前必须处理
 
 1. **CAS TLS 校验**：`cas_tls_verify=false` 仅用于测试。生产必须改为 `true` 并配置 `cas_ca_file`（指向 CAS 证书的 CA），否则中台不校验 CAS 证书，攻击者可伪造验票结果冒充任意用户。
-2. **密钥权限**：HMAC 密钥和 SAML 签名私钥权限设为 `600`，仅服务运行用户可读。私钥泄露等于 SSO 体系被攻破。
+2. **密钥权限**：HMAC 密钥和 SAML 签名私钥权限设为 `600`，仅服务运行用户可读。私钥泄露等于 SSO 体系被攻破。HMAC 密钥用 `openssl rand -hex 32 > /etc/sso-middleware/hmac.key` 生成（代码读取时 TrimSpace 后要求 ≥32 字节，hex 输出 64 字节无空白，符合）；各方案部署手册均有完整步骤。
 3. **运行用户**：中台当前以 root 运行，建议改专用用户，并只授权其读取所需密钥文件。
 4. **OAuth Secret / SAML 证书**：使用高熵随机值，不要沿用模板里的示例值。更换 OAuth secret 时同步更新 Artifactory Provider 配置；更换 SAML 证书时同步更新 Artifactory SAML SSO 配置和 metadata。
 5. **多节点密钥一致**：负载均衡多节点部署时，所有节点必须分发同一把 HMAC 密钥和同一对 SAML 签名密钥，否则验签和状态解码失败。
