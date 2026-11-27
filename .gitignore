@@ -23,6 +23,9 @@ sso-middleware*/sso-middleware/sso-middleware
 .vscode/
 .workbuddy/
 
+# 打包产物
+*.zip
+
 # 临时文件
 *.bak
 *.bak-*
