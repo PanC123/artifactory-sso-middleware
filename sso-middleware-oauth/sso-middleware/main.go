@@ -32,8 +32,7 @@ type Config struct {
 	Listen           string `json:"listen"`             // 中台监听地址，仅回环
 	PublicBaseURL    string `json:"public_base_url"`    // 浏览器访问的 Artifactory 根地址
 	CASWebBase       string `json:"cas_web_base"`       // 浏览器跳转的 CAS 登录基址
-	CASAPIBase       string `json:"cas_api_base"`       // 中台服务端调用 CAS 的基址
-	CASServiceValidateURL string `json:"cas_service_validate_url"` // CAS serviceValidate 完整端点（默认 cas_api_base+/serviceValidate）
+	CASServiceValidateURL string `json:"cas_service_validate_url"` // CAS serviceValidate 完整端点（必填）
 	CASLogoutURL     string `json:"cas_logout_url"`     // CAS 登出地址
 	ServiceURL       string `json:"service_url"`        // CAS service 参数，必须是浏览器回跳地址
 	PostLogoutURL    string `json:"post_logout_url"`    // 登出后回跳地址（CAS 清会话后回到此页）
@@ -220,17 +219,13 @@ func loadConfig(path string) (Config, error) {
 	}
 	// 必填：Artifactory 域名 + CAS 全套 + 密钥路径 + OAuth client 凭据。
 	// OAuth 凭据强制必填，避免漏配时 client 校验被静默跳过（fail-open）。
-	if cfg.PublicBaseURL == "" || cfg.CASWebBase == "" || cfg.CASAPIBase == "" ||
+	if cfg.PublicBaseURL == "" || cfg.CASWebBase == "" || cfg.CASServiceValidateURL == "" ||
 		cfg.CASLogoutURL == "" || cfg.HMACKeyPath == "" ||
 		cfg.OAuthClientID == "" || cfg.OAuthClientSecret == "" {
 		return cfg, errors.New("config missing required field (public_base_url / cas_* / hmac_key_path / oauth_client_id / oauth_client_secret)")
 	}
 	base := strings.TrimRight(cfg.PublicBaseURL, "/")
 	// 派生字段：用户显式配置了则保留（如 post_logout_url 可覆盖），否则自动填充。
-	// serviceValidate 端点：新版配置直接给完整 URL；老配置未配则从 cas_api_base 派生，保持兼容。
-	if cfg.CASServiceValidateURL == "" && cfg.CASAPIBase != "" {
-		cfg.CASServiceValidateURL = strings.TrimRight(cfg.CASAPIBase, "/") + "/serviceValidate"
-	}
 	if cfg.ServiceURL == "" {
 		cfg.ServiceURL = base + "/sso"
 	}

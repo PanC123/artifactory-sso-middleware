@@ -35,8 +35,7 @@ type Config struct {
 	Listen          string `json:"listen"`            // 监听地址，仅回环
 	PublicBaseURL   string `json:"public_base_url"`   // artifactory.example.com
 	CASWebBase      string `json:"cas_web_base"`      // CAS 登录页
-	CASAPIBase      string `json:"cas_api_base"`      // CAS serviceValidate 基址
-	CASServiceValidateURL string `json:"cas_service_validate_url"` // CAS serviceValidate 完整端点（默认 cas_api_base+/serviceValidate）
+	CASServiceValidateURL string `json:"cas_service_validate_url"` // CAS serviceValidate 完整端点（必填）
 	CASLogoutURL    string `json:"cas_logout_url"`    // CAS 登出
 	HMACKeyPath     string `json:"hmac_key_path"`     // 自包含令牌签名密钥（复用 V2 的）
 	SAMLKeyPath     string `json:"saml_key_path"`     // SAML 签名私钥 PEM（RSA）
@@ -64,10 +63,6 @@ func loadConfig(path string) (Config, error) {
 		return c, err
 	}
 	base := strings.TrimRight(c.PublicBaseURL, "/")
-	// serviceValidate 端点：新版配置直接给完整 URL；老配置未配则从 cas_api_base 派生，保持兼容。
-	if c.CASServiceValidateURL == "" && c.CASAPIBase != "" {
-		c.CASServiceValidateURL = strings.TrimRight(c.CASAPIBase, "/") + "/serviceValidate"
-	}
 	if c.SAMLACSURL == "" {
 		c.SAMLACSURL = base + "/ui/api/v1/auth/saml/loginResponse/cas"
 	}
