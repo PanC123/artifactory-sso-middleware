@@ -33,6 +33,7 @@ type Config struct {
 	PublicBaseURL    string `json:"public_base_url"`    // 浏览器访问的 Artifactory 根地址
 	CASWebBase       string `json:"cas_web_base"`       // 浏览器跳转的 CAS 登录基址
 	CASAPIBase       string `json:"cas_api_base"`       // 中台服务端调用 CAS 的基址
+	CASServiceValidateURL string `json:"cas_service_validate_url"` // CAS serviceValidate 完整端点（默认 cas_api_base+/serviceValidate）
 	CASLogoutURL     string `json:"cas_logout_url"`     // CAS 登出地址
 	ServiceURL       string `json:"service_url"`        // CAS service 参数，必须是浏览器回跳地址
 	PostLogoutURL    string `json:"post_logout_url"`    // 登出后回跳地址（CAS 清会话后回到此页）
@@ -226,6 +227,10 @@ func loadConfig(path string) (Config, error) {
 	}
 	base := strings.TrimRight(cfg.PublicBaseURL, "/")
 	// 派生字段：用户显式配置了则保留（如 post_logout_url 可覆盖），否则自动填充。
+	// serviceValidate 端点：新版配置直接给完整 URL；老配置未配则从 cas_api_base 派生，保持兼容。
+	if cfg.CASServiceValidateURL == "" && cfg.CASAPIBase != "" {
+		cfg.CASServiceValidateURL = strings.TrimRight(cfg.CASAPIBase, "/") + "/serviceValidate"
+	}
 	if cfg.ServiceURL == "" {
 		cfg.ServiceURL = base + "/sso"
 	}
@@ -357,7 +362,7 @@ func (a *App) validateTicket(ticket, service string) (username, email string, er
 	if service == "" {
 		service = a.cfg.ServiceURL
 	}
-	u := a.cfg.CASAPIBase + "/serviceValidate?ticket=" +
+	u := a.cfg.CASServiceValidateURL + "?ticket=" +
 		url.QueryEscape(ticket) + "&service=" + url.QueryEscape(service)
 	req, e := http.NewRequest(http.MethodGet, u, nil)
 	if e != nil {

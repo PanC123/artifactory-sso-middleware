@@ -18,6 +18,8 @@
 
 `service` 参数在登录跳转和验票时**必须完全一致**（含 query），否则 CAS 拒绝验票。
 
+中台配置：`cas_service_validate_url` 为验票端点完整 URL（如 `https://cas.example.com:8443/cas/serviceValidate`），代码只在其后拼 `?ticket=...&service=...`，路径不再硬编码。该字段可选，未配时从 `cas_api_base` 派生 `cas_api_base + "/serviceValidate"`（兼容旧配置）。CAS 部署若用非标准路径（如 `/cas/p3/serviceValidate` 或代理前缀），在配置里显式指定完整 URL 即可。
+
 ## 3. serviceValidate 返回（成功）
 
 ```xml
