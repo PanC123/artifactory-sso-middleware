@@ -45,6 +45,7 @@ type Config struct {
 	SPEntityID      string `json:"sp_entity_id"`      // SP 的 Issuer（Artifactory SAML Display Name，默认 cas）
 	SPInitURL       string `json:"sp_init_url"`       // 模拟点击 SAML 按钮的触发 URL（从 loginRelatedData 抓取）
 	CASEmailAttributes string `json:"cas_email_attributes"`
+	EmailDomain        string `json:"email_domain"`        // 可选：配置后邮箱优先用 username@email_domain，覆盖 CAS 返回的邮箱
 	CASTLsVerify    bool   `json:"cas_tls_verify"`
 	CASCAFile       string `json:"cas_ca_file"`
 	RatePerMin      int    `json:"rate_per_min"`
@@ -356,8 +357,18 @@ func (a *App) validateTicket(ticket, service string) (username, email string, er
 		return "", "", fmt.Errorf("CAS auth failure: %s", code)
 	}
 	username = strings.TrimSpace(parsed.Success.User)
-	email = a.emailFromCAS(parsed.Success.Attributes.Any)
+	email = a.emailForUser(username, a.emailFromCAS(parsed.Success.Attributes.Any))
 	return username, email, nil
+}
+
+// emailForUser 决定最终邮箱：配了 email_domain 则优先用 username@domain（覆盖 CAS 返回），
+// 否则用 CAS 返回的邮箱（可能为空，由调用方兜底 artifactory.local）。
+func (a *App) emailForUser(username, casEmail string) string {
+	d := strings.TrimPrefix(strings.TrimSpace(a.cfg.EmailDomain), "@")
+	if d != "" {
+		return username + "@" + d
+	}
+	return casEmail
 }
 
 // ============ SAML 签名 KeyStore ============

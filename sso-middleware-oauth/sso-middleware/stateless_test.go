@@ -205,3 +205,24 @@ func TestLoadConfigServiceValidateURL(t *testing.T) {
 		}
 	}
 }
+
+func TestEmailForUser(t *testing.T) {
+	cases := []struct {
+		name, domain, casEmail, want string
+	}{
+		{"未配 email_domain 用 CAS 邮箱", "", "user1@cas.example.com", "user1@cas.example.com"},
+		{"未配且 CAS 无邮箱返回空（由调用方兜底）", "", "", ""},
+		{"配了 email_domain 覆盖 CAS 邮箱", "example.org", "user1@cas.example.com", "user1@example.org"},
+		{"配了 email_domain 且 CAS 无邮箱也能组装", "example.org", "", "user1@example.org"},
+		{"domain 带 @ 前缀自动去除", "@example.org", "x@y.com", "user1@example.org"},
+		{"domain 带空白自动去除", "  example.org  ", "x@y.com", "user1@example.org"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			app := &App{cfg: Config{EmailDomain: tc.domain}}
+			if got := app.emailForUser("user1", tc.casEmail); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

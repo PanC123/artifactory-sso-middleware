@@ -47,6 +47,7 @@ type Config struct {
 	OAuthAccessTTL   int    `json:"oauth_access_ttl"`   // 可选：access_token 有效期秒，默认 3600
 	LoginRequestPlatformURL string `json:"login_request_platform_url"` // 可选：Artifactory OAuth 发起端点，默认 base+/ui/api/v1/ui/oauth2/loginRequestPlatform
 	CASEmailAttributes  string `json:"cas_email_attributes"`   // 可选：CAS 邮箱属性名候选（逗号分隔，按优先级），默认 mail,email,userPrincipalName
+	EmailDomain         string `json:"email_domain"`           // 可选：配置后邮箱优先用 username@email_domain，覆盖 CAS 返回的邮箱
 }
 
 // 日志级别：DEBUG < INFO < WARN < ERROR。数字越大越严重，低于阈值的丢弃。
@@ -388,8 +389,18 @@ func (a *App) validateTicket(ticket, service string) (username, email string, er
 		return "", "", fmt.Errorf("CAS auth failure: %s", code)
 	}
 	username = strings.TrimSpace(parsed.Success.User)
-	email = a.emailFromCAS(parsed.Success.Attributes.Any)
+	email = a.emailForUser(username, a.emailFromCAS(parsed.Success.Attributes.Any))
 	return username, email, nil
+}
+
+// emailForUser 决定最终邮箱：配了 email_domain 则优先用 username@domain（覆盖 CAS 返回），
+// 否则用 CAS 返回的邮箱（可能为空，由调用方兜底 artifactory.local）。
+func (a *App) emailForUser(username, casEmail string) string {
+	d := strings.TrimPrefix(strings.TrimSpace(a.cfg.EmailDomain), "@")
+	if d != "" {
+		return username + "@" + d
+	}
+	return casEmail
 }
 
 // signTokenTTL 签发 access_token：
