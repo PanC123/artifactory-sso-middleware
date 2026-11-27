@@ -5,9 +5,9 @@ SAML 中转：中台伪装成 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 作�
 ## 目录与部署
 
 - 源码：`sso-middleware/`（main.go / saml.go / handlers.go / saml_test.go）
-- 服务：`sso-middleware-v3`，监听 127.0.0.1:9002，二进制 `/opt/sso-middleware-v3/sso-middleware-v3`
-- 配置：`/etc/sso-middleware-v3/config.json`
-- 签名密钥：`/etc/sso-middleware-v3/saml.key`（RSA 2048，600）+ `saml.crt`（自签 10 年）
+- 服务：`sso-middleware`，监听 127.0.0.1:9002，二进制 `/opt/sso-middleware/sso-middleware`
+- 配置：`/etc/sso-middleware/config.json`
+- 签名密钥：`/etc/sso-middleware/saml.key`（RSA 2048，600）+ `saml.crt`（自签 10 年）
 - nginx：`/sso` 反代 9002；无 session 302 到 `/sso/saml/spinitiated`
 - Artifactory SAML SSO：Display Name=cas，Login/Logout/EntityID 指向中台，证书=签名证书，Email Attribute=email，开 Auto Create + Auto Redirect
 
