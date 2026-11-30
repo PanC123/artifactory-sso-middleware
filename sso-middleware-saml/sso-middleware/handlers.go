@@ -285,6 +285,10 @@ func main() {
 		}}
 	}
 
+	logger := newAppLogger(cfg.LogLevel)
+	// 所有出站 HTTP 调用统一经 loggingTransport，DEBUG 级记录完整请求/响应。
+	httpCLI.Transport = wrapLoggingTransport(httpCLI.Transport, logger)
+
 	app := &App{
 		cfg:      cfg,
 		hmacKey:  hmacKey,
@@ -292,7 +296,7 @@ func main() {
 		signCtx:  signCtx,
 		httpCLI:  httpCLI,
 		limiter:  newRateLimiter(),
-		logger:   newAppLogger(cfg.LogLevel),
+		logger:   logger,
 	}
 	app.logger.Info("listening on %s (saml entity_id=%s acs=%s)", cfg.Listen, cfg.SAMLEntityID, cfg.SAMLACSURL)
 	go func() {

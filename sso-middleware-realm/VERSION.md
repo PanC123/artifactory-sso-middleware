@@ -12,12 +12,12 @@
 
 ## 实现特性
 
-### 日志分级 + journald
+### 日志分级
 
 - 应用内 DEBUG / INFO / WARN / ERROR 四级，输出带 `[LEVEL]` 前缀，底层写 stdout → systemd journal。
 - `log_level` 配置（默认 INFO）控制阈值，低于阈值的事件丢弃。
 - 事件映射：ERROR=`ticket_failed`/`sign_failed`/`artifactory_login_failed`；WARN=`rate_limited`/`reject_user`；INFO=`login_ok`/`logout`/`redirect_to_cas`；DEBUG=`artifactory_login_status`。
-- service 显式 `StandardOutput=journal` / `StandardError=journal` / `SyslogIdentifier`，切割由 journald 负责。
+- service 用 `StandardOutput=append:` 写 `/var/log/sso-middleware/sso-middleware.log`，logrotate 每日切割保留 30 天。DEBUG 级记录所有出站 HTTP 完整请求/响应（敏感头脱敏）。
 
 ### CAS CA 证书可选
 

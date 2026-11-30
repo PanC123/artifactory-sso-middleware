@@ -249,15 +249,19 @@ func applyBrowserHeaders(req *http.Request, referer string) {
 }
 
 // logSafe 清理日志中的控制字符并限长，防止不可信输入（用户名/CAS 属性/错误串）注入日志。
-func logSafe(s string) string {
+// logSafe 清理日志中的控制字符并限长 200 字节。
+func logSafe(s string) string { return logSafeN(s, 200) }
+
+// logSafeN 清理控制字符并按 max 字节限长，避免异常响应污染日志或全量泄露。
+func logSafeN(s string, max int) string {
 	s = strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
 			return '_'
 		}
 		return r
 	}, s)
-	if len(s) > 200 {
-		s = s[:200] + "..."
+	if len(s) > max {
+		s = s[:max] + "..."
 	}
 	return s
 }
@@ -347,6 +351,10 @@ func (a *App) validateTicket(ticket, service string) (username, email string, er
 	}
 	var parsed casServiceResponse
 	if e := xml.Unmarshal(body, &parsed); e != nil {
+		// 排查用：CAS 返回非 XML（多为跳登录页的 HTML 或错误页）时，DEBUG 级记录响应片段。
+		// 取前 1024 字节并清理控制字符，避免敏感信息全量落盘；log_level=DEBUG 才输出。
+		a.logger.Debug("event=cas_validate_body content_type=%s body=%s",
+			logSafe(resp.Header.Get("Content-Type")), logSafeN(string(body), 1024))
 		return "", "", fmt.Errorf("CAS xml: %w", e)
 	}
 	if parsed.Success == nil || parsed.Success.User == "" {

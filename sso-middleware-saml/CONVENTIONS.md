@@ -32,7 +32,7 @@ nginx 用 map 判断 Cookie 里 REFRESHTOKEN 是否存在：无则 302 到中台
 
 ## 日志
 
-中台日志写 stdout，systemd journald 收集。四级 DEBUG/INFO/WARN/ERROR，`log_level` 配置阈值。事件带 `rid` 请求 ID，敏感字段（state/ticket）指纹化，不记明文。
+中台日志写 stdout，systemd `StandardOutput=append:` 输出到 `/var/log/sso-middleware/sso-middleware.log`，logrotate 每日切割保留 30 天（copytruncate 无需重启服务）。四级 DEBUG/INFO/WARN/ERROR，`log_level` 配置阈值。DEBUG 级记录所有出站 HTTP 完整请求/响应（敏感头脱敏、body 上限 64KB），用于排查 CAS/Artifactory 调用黑盒。事件带 `rid` 请求 ID，敏感字段（state/ticket）指纹化，不记明文。
 
 ## 多节点
 

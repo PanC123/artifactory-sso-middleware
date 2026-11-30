@@ -91,6 +91,23 @@ func (a *appLogger) logAt(lvl logLevel, tag, format string, args ...interface{})
 	a.l.Printf("["+tag+"] "+format, args...)
 }
 func (a *appLogger) Debug(f string, args ...interface{}) { a.logAt(levelDebug, "DEBUG", f, args...) }
+
+// logSafe 清理日志中的控制字符并限长 200 字节。
+func logSafe(s string) string { return logSafeN(s, 200) }
+
+// logSafeN 清理控制字符并按 max 字节限长，避免异常响应污染日志或全量泄露。
+func logSafeN(s string, max int) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return '_'
+		}
+		return r
+	}, s)
+	if len(s) > max {
+		s = s[:max] + "..."
+	}
+	return s
+}
 func (a *appLogger) Info(f string, args ...interface{})  { a.logAt(levelInfo, "INFO", f, args...) }
 func (a *appLogger) Warn(f string, args ...interface{})  { a.logAt(levelWarn, "WARN", f, args...) }
 func (a *appLogger) Error(f string, args ...interface{}) { a.logAt(levelError, "ERROR", f, args...) }
@@ -379,6 +396,10 @@ func (a *App) validateTicket(ticket, service string) (username, email string, er
 	}
 	var parsed casServiceResponse
 	if e := xml.Unmarshal(body, &parsed); e != nil {
+		// 排查用：CAS 返回非 XML（多为跳登录页的 HTML 或错误页）时，DEBUG 级记录响应片段。
+		// 只取前 512 字节并清理控制字符，避免敏感信息全量落盘；log_level=DEBUG 才输出。
+		a.logger.Debug("event=cas_validate_body content_type=%s body=%s",
+			logSafe(resp.Header.Get("Content-Type")), logSafeN(string(body), 1024))
 		return "", "", fmt.Errorf("CAS xml: %w", e)
 	}
 	if parsed.Success == nil || parsed.Success.User == "" {
@@ -939,13 +960,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("http client: %v", err)
 	}
+	logger := newAppLogger(cfg.LogLevel)
+	// 所有出站 HTTP 调用统一经 loggingTransport，DEBUG 级记录完整请求/响应。
+	cli.Transport = wrapLoggingTransport(cli.Transport, logger)
 
 	app := &App{
 		cfg:     cfg,
 		hmacKey: key,
 		httpCLI: cli,
 		limiter: newRateLimiter(),
-		logger:  newAppLogger(cfg.LogLevel),
+		logger:  logger,
 	}
 
 	// 后台定期清理限流记录，防内存无限增长（OAuth 状态已无状态化）。
