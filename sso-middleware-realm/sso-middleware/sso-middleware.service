@@ -7,11 +7,10 @@ Wants=network-online.target
 Type=simple
 User=root
 Group=root
-ExecStartPre=/usr/bin/mkdir -p /var/log/sso-middleware
 ExecStart=/opt/sso-middleware/sso-middleware /etc/sso-middleware/config.json
-## 日志写独立文件（DEBUG 级可记录完整请求/响应），logrotate 切割
-StandardOutput=append:/var/log/sso-middleware/sso-middleware.log
-StandardError=append:/var/log/sso-middleware/sso-middleware.log
+## 应用按 log_file_path 自己写日志文件；stdout 仅兜底给 journal（看启动错误）
+StandardOutput=journal
+StandardError=journal
 SyslogIdentifier=sso-middleware
 Restart=on-failure
 RestartSec=5

@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,7 @@ type Config struct {
 	CASCAFile       string `json:"cas_ca_file"`
 	RatePerMin      int    `json:"rate_per_min"`
 	LogLevel        string `json:"log_level"`
+	LogFilePath      string `json:"log_file_path"`       // 可选：日志文件路径，配了则写文件，否则写 stdout
 	ResponseTTL     int    `json:"response_ttl"` // Assertion 有效秒，默认 300
 }
 
@@ -112,10 +114,26 @@ func parseLogLevel(s string) logLevel {
 type appLogger struct {
 	l     *log.Logger
 	level logLevel
+	file  *os.File // 非 nil 时持有日志文件句柄
 }
 
-func newAppLogger(level string) *appLogger {
-	return &appLogger{l: log.New(os.Stdout, "", log.LstdFlags), level: parseLogLevel(level)}
+func newAppLogger(level, logFilePath string) *appLogger {
+	w := io.Writer(os.Stdout)
+	var f *os.File
+	if strings.TrimSpace(logFilePath) != "" {
+		if err := os.MkdirAll(filepath.Dir(logFilePath), 0755); err == nil {
+			f, err = os.OpenFile(logFilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+			if err == nil {
+				w = f
+			} else {
+				fmt.Fprintf(os.Stderr, "warn: open log file %s failed: %v, fallback stdout\n", logFilePath, err)
+				f = nil
+			}
+		} else {
+			fmt.Fprintf(os.Stderr, "warn: mkdir log dir for %s failed: %v, fallback stdout\n", logFilePath, err)
+		}
+	}
+	return &appLogger{l: log.New(w, "", log.LstdFlags), level: parseLogLevel(level), file: f}
 }
 
 func (a *appLogger) logAt(lvl logLevel, tag, format string, args ...interface{}) {

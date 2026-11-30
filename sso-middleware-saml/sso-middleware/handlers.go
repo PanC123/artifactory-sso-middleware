@@ -285,7 +285,7 @@ func main() {
 		}}
 	}
 
-	logger := newAppLogger(cfg.LogLevel)
+	logger := newAppLogger(cfg.LogLevel, cfg.LogFilePath)
 	// 所有出站 HTTP 调用统一经 loggingTransport，DEBUG 级记录完整请求/响应。
 	httpCLI.Transport = wrapLoggingTransport(httpCLI.Transport, logger)
 

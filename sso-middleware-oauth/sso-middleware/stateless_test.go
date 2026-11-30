@@ -129,7 +129,7 @@ func TestUnsealRejectsTamperAndExpiry(t *testing.T) {
 // 多标签页污染场景：残留 SPA 覆盖 oauth_state Cookie 后，回调时中台应把
 // Cookie 的 states 纠正回本次 state（保留 userToken），使 loginResponse 校验通过。
 func TestFixOAuthStateCookie(t *testing.T) {
-	app := &App{cfg: Config{}, logger: newAppLogger("INFO")}
+	app := &App{cfg: Config{}, logger: newAppLogger("INFO", "")}
 	// 模拟被污染的 cookie：states 里是别的 state
 	polluted := map[string]interface{}{
 		"userToken": "jwt-token-xyz",

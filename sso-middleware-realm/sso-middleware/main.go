@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -44,6 +45,7 @@ type Config struct {
 	CASTLsVerify     bool   `json:"cas_tls_verify"`     // 中台调 CAS 是否校验证书
 	CASCAFile        string `json:"cas_ca_file"`        // 可选：CAS CA 证书路径，未配用 OS 信任库
 	LogLevel         string `json:"log_level"`          // 可选：DEBUG/INFO/WARN/ERROR，默认 INFO
+	LogFilePath      string `json:"log_file_path"`       // 可选：日志文件路径，配了则写文件，否则写 stdout
 }
 
 // 日志级别：DEBUG < INFO < WARN < ERROR。数字越大越严重，低于阈值的丢弃。
@@ -74,10 +76,26 @@ func parseLogLevel(s string) logLevel {
 type appLogger struct {
 	l     *log.Logger
 	level logLevel
+	file  *os.File // 非 nil 时持有日志文件句柄
 }
 
-func newAppLogger(level string) *appLogger {
-	return &appLogger{l: log.New(os.Stdout, "", log.LstdFlags), level: parseLogLevel(level)}
+func newAppLogger(level, logFilePath string) *appLogger {
+	w := io.Writer(os.Stdout)
+	var f *os.File
+	if strings.TrimSpace(logFilePath) != "" {
+		if err := os.MkdirAll(filepath.Dir(logFilePath), 0755); err == nil {
+			f, err = os.OpenFile(logFilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+			if err == nil {
+				w = f
+			} else {
+				fmt.Fprintf(os.Stderr, "warn: open log file %s failed: %v, fallback stdout\n", logFilePath, err)
+				f = nil
+			}
+		} else {
+			fmt.Fprintf(os.Stderr, "warn: mkdir log dir for %s failed: %v, fallback stdout\n", logFilePath, err)
+		}
+	}
+	return &appLogger{l: log.New(w, "", log.LstdFlags), level: parseLogLevel(level), file: f}
 }
 
 func (a *appLogger) logAt(lvl logLevel, tag, format string, args ...interface{}) {
@@ -562,7 +580,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("http client: %v", err)
 	}
-	logger := newAppLogger(cfg.LogLevel)
+	logger := newAppLogger(cfg.LogLevel, cfg.LogFilePath)
 	// 所有出站 HTTP 调用统一经 loggingTransport，DEBUG 级记录完整请求/响应。
 	cli.Transport = wrapLoggingTransport(cli.Transport, logger)
 
