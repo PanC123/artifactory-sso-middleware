@@ -12,6 +12,9 @@ config.local.json
 *.local.conf
 
 # 运行时产物
+# dist 打包产物（二进制+shasum，不入库；打包策略见 build-dist.sh 与 docs/CONVENTIONS.md）
+dist/
+
 # 编译产物（源码目录 sso-middleware/ 必须保留，不能裸写目录名）
 *.bin
 *.pid

@@ -17,6 +17,8 @@ Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。三个方案按�
 ```
 .
 ├── docs/                      公共文档（CAS 接口规范、安全须知、共享约定）
+├── build-dist.sh              dist 打包脚本（增量判定 + shasum，产物不入库）
+├── dist/                      打包产物（本地生成，gitignore；详见 docs/CONVENTIONS.md）
 ├── sso-middleware-realm/      Realm 插件方案（完整快照）
 ├── sso-middleware-oauth/      OAuth 中转方案（完整快照）
 └── sso-middleware-saml/       SAML 中转方案（完整快照）

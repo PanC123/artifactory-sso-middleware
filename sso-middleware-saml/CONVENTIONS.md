@@ -37,3 +37,19 @@ nginx 用 map 判断 Cookie 里 REFRESHTOKEN 是否存在：无则 302 到中台
 ## 多节点
 
 统一域名 + LB 后挂多节点，每节点各跑 nginx + 中台 + Artifactory。中台状态全自包含（签名令牌），无内存会话，任意节点可处理回调。前提是所有节点分发同一份密钥。
+
+## 打包策略（dist）
+
+统一用仓库根的 `build-dist.sh` 打包，产物在 `dist/`，**不入库**（`.gitignore` 已排除）。每个模块目录下只放两样：`sso-middleware`（linux/amd64 静态二进制）和 `sso-middleware.sha256`。
+
+```bash
+./build-dist.sh              # 增量：只打自上次基线以来代码有改动的模块
+./build-dist.sh --all        # 强制全打
+./build-dist.sh saml         # 只打指定模块（realm/oauth/saml）
+cd dist/sso-middleware-saml && shasum -c sso-middleware.sha256   # 校验
+```
+
+- **增量判定**：`dist/.baseline` 记录上次全量打包的 git commit；脚本对比该基线到当前（含未提交改动），只打代码有变的模块。无基线或 `--all` 时打全部。部分打包不更新基线，避免漏打。
+- **清理**：打包前 `rm -rf dist/<模块>`，只重建该模块，不残留旧文件。
+- **产物内容**：只有二进制和 shasum，不含源码、文档、密钥、配置模板。密钥永远不进 dist。
+- **交付**：把对应模块目录整个交付给现场，用 shasum 校验完整性。
