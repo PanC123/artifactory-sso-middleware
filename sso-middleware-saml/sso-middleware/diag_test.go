@@ -15,24 +15,52 @@ func TestWriteErrorPageModes(t *testing.T) {
 	if !strings.Contains(body1, "rid-info-123") {
 		t.Fatal("INFO page missing rid")
 	}
-	if strings.Contains(body1, "DEBUG 诊断信息") || strings.Contains(body1, "调用栈") {
+	if strings.Contains(body1, "失败环节诊断") || strings.Contains(body1, "调用栈") {
 		t.Fatal("INFO page must not leak diagnostics")
 	}
 
-	// DEBUG 模式：显示诊断信息 + 调用栈
+	// DEBUG 模式：显示失败环节的请求 / 响应 / 错误栈
 	dbgApp := &App{logger: newAppLogger("DEBUG", "")}
-	dbgApp.logger.Debug("event=http_out method=GET url=https://cas.example.com/serviceValidate")
+	dbgApp.logger.Debug("event=http_out method=GET url=https://cas.example.com/serviceValidate\n--- request headers ---\nAccept: */*")
+	dbgApp.logger.Debug("event=http_out_resp status=200 url=https://cas.example.com/serviceValidate\n--- response body ---\n<!DOCTYPE html><html>login page</html>")
 	dbgApp.logger.Error("event=ticket_failed err=CAS xml: syntax error")
 	w2 := httptest.NewRecorder()
 	dbgApp.writeErrorPage(w2, "rid-debug-456")
 	body2 := w2.Body.String()
 	for _, want := range []string{
-		"rid-debug-456", "DEBUG 诊断信息", "serviceValidate",
+		"rid-debug-456", "失败环节诊断（DEBUG）", "<h5>请求</h5>", "<h5>响应</h5>",
+		"<h5>错误与调用栈</h5>", "serviceValidate", "login page",
 		"ticket_failed", "-- stack at error --", "TestWriteErrorPageModes",
 	} {
 		if !strings.Contains(body2, want) {
 			t.Fatalf("DEBUG page missing %q\n---\n%s", want, body2)
 		}
+	}
+	// 转义检查：响应里的 HTML 没有被原样输出
+	if strings.Contains(body2, "<html>login page</html>") {
+		t.Fatal("response body not HTML-escaped")
+	}
+}
+
+func TestLastFailureOnlyPicksFailingCall(t *testing.T) {
+	d := newDiagBuffer(30)
+	// 第一个环节：成功
+	d.Add("event=http_out method=POST url=https://artifactory.com/loginRelatedData")
+	d.Add("event=http_out_resp status=200 url=https://artifactory.com/loginRelatedData\n--- response body ---\n{\"ok\":true}")
+	// 第二个环节：失败（CAS 验票）
+	d.Add("event=http_out method=GET url=https://cas.example.com/serviceValidate")
+	d.Add("event=http_out_resp status=200 url=https://cas.example.com/serviceValidate\n--- response body ---\n<html>error page</html>")
+	d.Add("[ERROR] event=ticket_failed err=CAS xml: syntax error\n-- stack at error --\nFRAME_TICKET_FAILED")
+
+	req, resp, failure := d.LastFailure()
+	if !strings.Contains(req, "serviceValidate") || strings.Contains(req, "loginRelatedData") {
+		t.Fatalf("req should be the failing call only, got: %s", req)
+	}
+	if !strings.Contains(resp, "error page") || strings.Contains(resp, "ok") {
+		t.Fatalf("resp should be the failing call only, got: %s", resp)
+	}
+	if !strings.Contains(failure, "FRAME_TICKET_FAILED") {
+		t.Fatalf("failure missing error stack: %s", failure)
 	}
 }
 

@@ -389,9 +389,19 @@ func (a *App) writeErrorPage(w http.ResponseWriter, rid string) {
 <style>body{font-family:monospace;font-size:13px;margin:20px;color:#222}pre{background:#f5f5f5;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all}h3{color:#b00}</style>
 </head><body><h3>登录失败</h3><p>请重新登录或联系管理员。</p><p>Request ID: `+rid+`</p>`)
 	if a.logger != nil && a.logger.diag != nil {
-		b.WriteString("<h4>DEBUG 诊断信息（最近出站调用与错误）</h4><pre>")
-		b.WriteString(htmlEscape(a.logger.diag.Snapshot()))
-		b.WriteString("</pre>")
+		req, resp, failure := a.logger.diag.LastFailure()
+		if req != "" || resp != "" || failure != "" {
+			b.WriteString("<h4>失败环节诊断（DEBUG）</h4>")
+			if req != "" {
+				b.WriteString("<h5>请求</h5><pre>" + htmlEscape(req) + "</pre>")
+			}
+			if resp != "" {
+				b.WriteString("<h5>响应</h5><pre>" + htmlEscape(resp) + "</pre>")
+			}
+			if failure != "" {
+				b.WriteString("<h5>错误与调用栈</h5><pre>" + htmlEscape(failure) + "</pre>")
+			}
+		}
 	}
 	b.WriteString(`</body></html>`)
 	_, _ = io.WriteString(w, b.String())
