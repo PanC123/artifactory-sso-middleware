@@ -81,7 +81,8 @@ func parseLogLevel(s string) logLevel {
 type appLogger struct {
 	l     *log.Logger
 	level logLevel
-	file  *os.File // 非 nil 时持有日志文件句柄
+	file  *os.File     // 非 nil 时持有日志文件句柄
+	diag  *diagBuffer  // 非 nil 时记录诊断信息供错误页展示（仅 DEBUG）
 }
 
 func newAppLogger(level, logFilePath string) *appLogger {
@@ -100,14 +101,28 @@ func newAppLogger(level, logFilePath string) *appLogger {
 			fmt.Fprintf(os.Stderr, "warn: mkdir log dir for %s failed: %v, fallback stdout\n", logFilePath, err)
 		}
 	}
-	return &appLogger{l: log.New(w, "", log.LstdFlags), level: parseLogLevel(level), file: f}
+	lvl := parseLogLevel(level)
+	logger := &appLogger{l: log.New(w, "", log.LstdFlags), level: lvl, file: f}
+	if lvl <= levelDebug {
+		logger.diag = newDiagBuffer(30)
+	}
+	return logger
 }
 
 func (a *appLogger) logAt(lvl logLevel, tag, format string, args ...interface{}) {
 	if lvl < a.level {
 		return
 	}
-	a.l.Printf("["+tag+"] "+format, args...)
+	line := fmt.Sprintf("["+tag+"] "+format, args...)
+	a.l.Print(line)
+	if a.diag != nil {
+		if lvl >= levelWarn {
+			// WARN/ERROR：附带出错点调用栈，错误页展示的是真正有用的原始栈
+			a.diag.Add("%s\n-- stack at error --\n%s", line, Stack())
+		} else if strings.Contains(format, "event=http_out") {
+			a.diag.Add("%s", line)
+		}
+	}
 }
 func (a *appLogger) Debug(f string, args ...interface{}) { a.logAt(levelDebug, "DEBUG", f, args...) }
 
@@ -506,11 +521,29 @@ func decodeB64URL(s string) string {
 	return string(b)
 }
 
-// writeErrorPage 返回通用错误页，不回显任何内部原因，只给可追溯 ID。
+// writeErrorPage 返回错误页。生产（INFO 及以上）只给可追溯 ID，不回显内部原因；
+// DEBUG 模式额外展示诊断信息：最近出站 HTTP 调用详情 + WARN/ERROR 日志 + 调用栈，
+// 便于客户现场排查（此时页面含敏感细节，切勿对最终用户开放 DEBUG）。
 func (a *App) writeErrorPage(w http.ResponseWriter, rid string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusUnauthorized)
-	_, _ = io.WriteString(w, `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>登录失败</title></head><body><h3>登录失败</h3><p>请重新登录或联系管理员。</p><p>Request ID: `+rid+`</p></body></html>`)
+	var b strings.Builder
+	b.WriteString(`<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>登录失败</title>
+<style>body{font-family:monospace;font-size:13px;margin:20px;color:#222}pre{background:#f5f5f5;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all}h3{color:#b00}</style>
+</head><body><h3>登录失败</h3><p>请重新登录或联系管理员。</p><p>Request ID: `+rid+`</p>`)
+	if a.logger != nil && a.logger.diag != nil {
+		b.WriteString("<h4>DEBUG 诊断信息（最近出站调用与错误）</h4><pre>")
+		b.WriteString(htmlEscape(a.logger.diag.Snapshot()))
+		b.WriteString("</pre>")
+	}
+	b.WriteString(`</body></html>`)
+	_, _ = io.WriteString(w, b.String())
+}
+
+// htmlEscape 转义诊断信息，避免日志内容中的 HTML 破坏页面结构
+func htmlEscape(s string) string {
+	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&#34;")
+	return r.Replace(s)
 }
 
 func clientIP(r *http.Request) string {
