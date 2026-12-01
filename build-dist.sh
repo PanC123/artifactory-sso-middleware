@@ -98,8 +98,10 @@ for mod in "${TARGETS[@]}"; do
   rm -rf "$outdir"
   mkdir -p "$outdir"
 
-  # 交叉编译静态二进制
-  (cd "$src" && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o "$OLDPWD/$outdir/sso-middleware" .)
+  # 交叉编译静态二进制；把 git commit 注入 main.BuildCommit，便于现场确认版本
+  COMMIT="$(git rev-parse HEAD)"
+  (cd "$src" && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
+    go build -ldflags "-X main.BuildCommit=$COMMIT" -o "$OLDPWD/$outdir/sso-middleware" .)
 
   # 生成 shasum（只含文件名，便于在 dist/<模块>/ 下用 shasum -c 校验）
   sum="$(sha256 "$outdir/sso-middleware")"

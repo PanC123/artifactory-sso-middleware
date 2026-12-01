@@ -298,7 +298,7 @@ func main() {
 		limiter:  newRateLimiter(),
 		logger:   logger,
 	}
-	app.logger.Info("listening on %s (saml entity_id=%s acs=%s)", cfg.Listen, cfg.SAMLEntityID, cfg.SAMLACSURL)
+	app.logger.Info("listening on %s (saml entity_id=%s acs=%s build=%s log_level=%s)", cfg.Listen, cfg.SAMLEntityID, cfg.SAMLACSURL, BuildCommit, cfg.LogLevel)
 	go func() {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()

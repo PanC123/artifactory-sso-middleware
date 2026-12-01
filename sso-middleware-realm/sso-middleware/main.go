@@ -27,6 +27,9 @@ import (
 	"time"
 )
 
+// BuildCommit 由构建脚本通过 -ldflags -X 注入（git commit）；未注入时为 dev。
+var BuildCommit = "dev"
+
 // Config 全部运行时参数来自外部 JSON，避免任何硬编码地址或密钥。
 type Config struct {
 	Listen           string `json:"listen"`             // 中台监听地址，仅回环
@@ -144,6 +147,23 @@ func logSafeN(s string, max int) string {
 func (a *appLogger) Info(f string, args ...interface{})  { a.logAt(levelInfo, "INFO", f, args...) }
 func (a *appLogger) Warn(f string, args ...interface{})  { a.logAt(levelWarn, "WARN", f, args...) }
 func (a *appLogger) Error(f string, args ...interface{}) { a.logAt(levelError, "ERROR", f, args...) }
+
+// LevelName 返回当前生效的日志级别名称（错误页与启动日志用，便于确认配置是否生效）
+func (a *appLogger) LevelName() string {
+	if a == nil {
+		return "UNKNOWN"
+	}
+	switch a.level {
+	case levelDebug:
+		return "DEBUG"
+	case levelWarn:
+		return "WARN"
+	case levelError:
+		return "ERROR"
+	default:
+		return "INFO"
+	}
+}
 
 // App 持有运行时状态。
 type App struct {
@@ -392,6 +412,7 @@ func (a *App) writeErrorPage(w http.ResponseWriter, rid string) {
 	b.WriteString(`<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>登录失败</title>
 <style>body{font-family:monospace;font-size:13px;margin:20px;color:#222}pre{background:#f5f5f5;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all}h3{color:#b00}</style>
 </head><body><h3>登录失败</h3><p>请重新登录或联系管理员。</p><p>Request ID: `+rid+`</p>`)
+	b.WriteString("<p>Build: "+htmlEscape(BuildCommit)+" &nbsp;|&nbsp; Log level: "+a.loggerName()+"</p>")
 	if a.logger != nil && a.logger.diag != nil {
 		req, resp, failure := a.logger.diag.LastFailure()
 		if req != "" || resp != "" || failure != "" {
@@ -409,6 +430,14 @@ func (a *App) writeErrorPage(w http.ResponseWriter, rid string) {
 	}
 	b.WriteString(`</body></html>`)
 	_, _ = io.WriteString(w, b.String())
+}
+
+// loggerName 返回当前日志级别名称，logger 未初始化时返回 UNKNOWN
+func (a *App) loggerName() string {
+	if a.logger == nil {
+		return "UNKNOWN"
+	}
+	return a.logger.LevelName()
 }
 
 // htmlEscape 转义诊断信息，避免日志内容中的 HTML 破坏页面结构
@@ -644,7 +673,7 @@ func main() {
 	mux.HandleFunc("/sso/login-related", app.handleLoginRelated)
 	mux.HandleFunc("/sso/health", app.handleHealth)
 
-	app.logger.Info("listening on %s (cas_tls_verify=%v log_level=%s)", cfg.Listen, cfg.CASTLsVerify, cfg.LogLevel)
+	app.logger.Info("listening on %s (cas_tls_verify=%v log_level=%s build=%s)", cfg.Listen, cfg.CASTLsVerify, cfg.LogLevel, BuildCommit)
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           mux,

@@ -79,3 +79,29 @@ func TestDiagBufferCap(t *testing.T) {
 		}
 	}
 }
+
+func TestErrorPageAlwaysShowsBuildAndLevel(t *testing.T) {
+	old := BuildCommit
+	BuildCommit = "test-commit-abc123"
+	defer func() { BuildCommit = old }()
+
+	// INFO 模式也要显示 build 与 level
+	app := &App{logger: newAppLogger("INFO", "")}
+	w := httptest.NewRecorder()
+	app.writeErrorPage(w, "rid-x")
+	body := w.Body.String()
+	for _, want := range []string{"Build: test-commit-abc123", "Log level: INFO"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("page missing %q\n---\n%s", want, body)
+		}
+	}
+
+	// DEBUG 模式显示实际生效级别 DEBUG
+	app2 := &App{logger: newAppLogger("DEBUG", "")}
+	w2 := httptest.NewRecorder()
+	app2.writeErrorPage(w2, "rid-y")
+	body2 := w2.Body.String()
+	if !strings.Contains(body2, "Log level: DEBUG") {
+		t.Fatalf("DEBUG level not shown: %s", body2)
+	}
+}
