@@ -146,15 +146,19 @@ func (a *appLogger) logAt(lvl logLevel, tag, format string, args ...interface{})
 	if lvl < a.level {
 		return
 	}
+	if a.diag == nil {
+		// 生产（INFO 及以上）走原路径：一次 Printf，零额外分配。
+		a.l.Printf("["+tag+"] "+format, args...)
+		return
+	}
+	// 仅 DEBUG 模式才预先格式化并写入诊断缓冲区。
 	line := fmt.Sprintf("["+tag+"] "+format, args...)
 	a.l.Print(line)
-	if a.diag != nil {
-		if lvl >= levelWarn {
-			// WARN/ERROR：附带出错点调用栈，错误页展示的是真正有用的原始栈
-			a.diag.Add("%s\n-- stack at error --\n%s", line, Stack())
-		} else if strings.Contains(format, "event=http_out") {
-			a.diag.Add("%s", line)
-		}
+	if lvl >= levelWarn {
+		// WARN/ERROR：附带出错点调用栈，错误页展示的是真正有用的原始栈
+		a.diag.Add("%s\n-- stack at error --\n%s", line, Stack())
+	} else if strings.Contains(format, "event=http_out") {
+		a.diag.Add("%s", line)
 	}
 }
 func (a *appLogger) Debug(f string, args ...interface{}) { a.logAt(levelDebug, "DEBUG", f, args...) }

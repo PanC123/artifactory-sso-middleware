@@ -100,10 +100,14 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	return resp, nil
 }
 
-// wrapLoggingTransport 用 loggingTransport 包装底层 Transport，仅 DEBUG 级生效时开销可忽略。
+// wrapLoggingTransport 用 loggingTransport 包装底层 Transport。
+// 非 DEBUG 模式直接返回原 Transport——完全不安装包装层，零运行时开销。
 func wrapLoggingTransport(base http.RoundTripper, logger *appLogger) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
+	}
+	if logger == nil || logger.level > levelDebug {
+		return base
 	}
 	return &loggingTransport{base: base, logger: logger}
 }

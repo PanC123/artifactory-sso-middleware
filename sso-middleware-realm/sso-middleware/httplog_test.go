@@ -89,3 +89,23 @@ func (w testWriter) Write(p []byte) (int, error) {
 	*w.buf = append(*w.buf, string(bytes.TrimRight(p, "\n")))
 	return len(p), nil
 }
+
+// 关闭 DEBUG（INFO 及以上）时不应安装包装层——保证零性能开销
+func TestWrapLoggingTransportSkippedAtInfoLevel(t *testing.T) {
+	base := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})
+	got := wrapLoggingTransport(base, &appLogger{level: levelInfo})
+	if _, ok := got.(*loggingTransport); ok {
+		t.Fatal("INFO level must not install loggingTransport")
+	}
+	if _, ok := got.(roundTripFunc); !ok {
+		t.Fatal("INFO level should return the original transport unchanged")
+	}
+
+	// DEBUG 模式应安装包装层
+	gotDbg := wrapLoggingTransport(base, &appLogger{level: levelDebug})
+	if _, ok := gotDbg.(*loggingTransport); !ok {
+		t.Fatal("DEBUG level must install loggingTransport")
+	}
+}
