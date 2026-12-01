@@ -105,3 +105,4 @@ func TestErrorPageAlwaysShowsBuildAndLevel(t *testing.T) {
 		t.Fatalf("DEBUG level not shown: %s", body2)
 	}
 }
+
