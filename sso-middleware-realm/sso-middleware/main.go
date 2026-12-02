@@ -335,7 +335,7 @@ func (a *App) validateTicket(ticket string) (string, error) {
 		return "", fmt.Errorf("CAS status %d", resp.StatusCode)
 	}
 	var parsed casServiceResponse
-	if err := xml.Unmarshal(body, &parsed); err != nil {
+	if err := xml.Unmarshal(normalizeCASBody(body), &parsed); err != nil {
 		a.logger.Debug("event=cas_validate_body content_type=%s body=%s",
 			logSafe(resp.Header.Get("Content-Type")), logSafeN(string(body), 1024))
 		return "", fmt.Errorf("CAS xml: %w", err)

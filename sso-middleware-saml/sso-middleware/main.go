@@ -445,7 +445,7 @@ func (a *App) validateTicket(ticket, service string) (username, email string, er
 		return "", "", fmt.Errorf("CAS status %d", resp.StatusCode)
 	}
 	var parsed casServiceResponse
-	if e := xml.Unmarshal(body, &parsed); e != nil {
+	if e := xml.Unmarshal(normalizeCASBody(body), &parsed); e != nil {
 		// 排查用：CAS 返回非 XML（多为跳登录页的 HTML 或错误页）时，DEBUG 级记录响应片段。
 		// 取前 1024 字节并清理控制字符，避免敏感信息全量落盘；log_level=DEBUG 才输出。
 		a.logger.Debug("event=cas_validate_body content_type=%s body=%s",
