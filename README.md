@@ -1,14 +1,15 @@
 # Artifactory SSO 中台
 
-Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。三个方案按目录区分，各自独立、互不干扰，统一在 `master` 分支维护。版本通过 git tag 管理，不在文档里标注版本号。
+Artifactory 接入企业 CAS 单点登录的 SSO 中台实现。四个方案按目录区分，各自独立、互不干扰，统一在 `master` 分支维护。版本通过 git tag 管理，不在文档里标注版本号。
 
-## 三个方案
+## 四个方案
 
 | 目录 | 方案 | 说明 |
 |---|---|---|
 | `sso-middleware-realm/` | Realm 插件 | Artifactory 自定义 Groovy realm 插件验 HMAC，中台签令牌。前端有改动，升级兼容性差 |
 | `sso-middleware-oauth/` | OAuth 中转 | 中台伪装 OIDC Provider，Artifactory 用原生 OAuth SSO 对接，零插件。id_token 不验签 |
-| `sso-middleware-saml/` | SAML 中转 | 中台伪装 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 对接，零插件。签名用 X.509 + exclusive c14n |
+| `sso-middleware-saml/` | SAML 中转 | 中台伪装 SAML 2.0 IdP，Artifactory 用原生 SAML SSO 对接，零插件。签名用 X.509 + exclusive c14n（Artifactory 7.x） |
+| `sso-middleware-saml_v6/` | SAML 中转（6.x） | saml 方案的 Artifactory 6.x 适配版，6.23.7 端到端实测通过；差异见该目录 VERSION.md |
 
 三个方案的核心思路一致：**中台伪装成 Artifactory 原生支持的认证协议 Provider，后端桥接 CAS**，浏览器端与 Artifactory 认证链保持原生，不侵入前端磁盘文件。
 

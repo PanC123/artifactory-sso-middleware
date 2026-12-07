@@ -11,13 +11,13 @@
 # 用法：
 #   ./build-dist.sh              # 增量（默认）
 #   ./build-dist.sh --all        # 全部模块
-#   ./build-dist.sh saml         # 只打 saml（realm/oauth/saml 或全名）
+#   ./build-dist.sh saml         # 只打 saml（realm/oauth/saml/saml_v6 或全名）
 #   ./build-dist.sh oauth saml   # 打多个
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
-MODULES=(sso-middleware-realm sso-middleware-oauth sso-middleware-saml)
+MODULES=(sso-middleware-realm sso-middleware-oauth sso-middleware-saml sso-middleware-saml_v6)
 DIST=dist
 BASELINE_FILE="$DIST/.baseline"
 ALL=0
@@ -27,7 +27,7 @@ for arg in "$@"; do
   case "$arg" in
     --all) ALL=1 ;;
     -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
-    realm|oauth|saml) WANT+=("sso-middleware-$arg") ;;
+    realm|oauth|saml|saml_v6) WANT+=("sso-middleware-$arg") ;;
     sso-middleware-*) WANT+=("$arg") ;;
     *) echo "未知参数: $arg" >&2; exit 1 ;;
   esac

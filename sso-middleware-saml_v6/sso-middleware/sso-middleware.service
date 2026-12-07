@@ -1,0 +1,24 @@
+[Unit]
+Description=JFrog SSO Middleware
+After=network-online.target artifactory.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/opt/sso-middleware/sso-middleware /etc/sso-middleware/config.json
+## 应用按 log_file_path 自己写日志文件；stdout 仅兜底给 journal（看启动错误）
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sso-middleware
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/etc/sso-middleware /var/log/sso-middleware
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
