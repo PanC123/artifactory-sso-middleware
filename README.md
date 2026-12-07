@@ -5,42 +5,53 @@
 [![CAS](https://img.shields.io/badge/CAS-2.0-serviceValidate-8A2BE2)](https://apereo.github.io/cas/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> 让 Artifactory 通过原生 SSO 对接 CAS，无需修改前端磁盘文件。
-> Bridge Artifactory native SSO with CAS — no vendor frontend files patched.
+> 用一套可定制的安全登录流程替换 Artifactory 的 realm 插件；对接任意后端 CAS，只需按对方的协议规范配置。
+> Replace Artifactory realm plugins with one configurable, secure login flow — adapt to any backend CAS by following its protocol spec.
 
 **中文** | [English](#english)
 
 ---
 
-## 简介 / Overview
+## 为什么做这个项目 / Why
 
-本项目提供一个轻量 Go 中间件，作为 Artifactory 与企业 CAS 之间的认证桥接层。中间件伪装成 Artifactory 原生支持的认证协议 Provider（OIDC Provider / SAML IdP / Realm），浏览器端与 Artifactory 的认证链保持原生，所有定制集中在服务端与 nginx 配置层。
+Artifactory 对接企业 CAS，过去的常见做法是装一个自定义 realm 插件，再改前端 JS、用 `sub_filter` 注入按钮和登出跳转。这套做法能跑，但代价很重：
 
-A lightweight Go middleware that bridges Artifactory and enterprise CAS. It impersonates an authentication provider that Artifactory natively supports (OIDC Provider / SAML IdP / Realm), keeping the browser-to-Artifactory chain native. All customization lives in the middleware and nginx configuration.
+- 插件和前端补丁在 Artifactory 升级后容易失效，每次升级都要重新校验；
+- 认证逻辑散落在 Groovy 脚本、前端 JS 和 nginx 三处，安全边界模糊、排查困难；
+- 每接一家 CAS 就要改一遍代码，难以复用。
 
-**核心设计 / Key design**
+本项目换了一种思路：**彻底不用 realm 插件**。在 Artifactory 前面放一层轻量 Go 服务，由它完成 CAS 对接和票据校验，再用 Artifactory 自己支持的认证协议把用户送进去。要适配新的 CAS 环境，绝大多数情况只改配置——按客户的协议规范填好端点、字段和返回格式即可。
 
-- 零前端侵入（推荐方案）：升级 Artifactory 无需重装补丁 / No frontend patching for recommended schemes
-- 中台无状态：自包含签名令牌，支持多节点 LB / Stateless middleware, safe behind a load balancer
-- 单一入口：nginx 统一域名，中台与 CAS 交互均在服务端 / Single entry point, server-side CAS calls
-- 全链路可观测：DEBUG 级记录完整请求/响应，错误页展示失败环节 / Full-chain observability in DEBUG mode
+Instead of a Groovy realm plugin plus patched frontend JS, this project puts a small Go service in front of Artifactory. It handles CAS integration and ticket validation, then hands the user to Artifactory through protocols Artifactory already understands. Adapting to a new CAS is mostly a config change: fill in its endpoints, attributes and response format per that site's spec.
+
+---
+
+## 核心能力 / What it does
+
+- **弃用 realm 插件 / No realm plugin**：不装 Groovy、不改前端磁盘文件，Artifactory 升级无需重装补丁。
+- **安全的登录流程 / Secure login flow**：票据一次性校验、state 防重放、断言/令牌签名、请求限流、CAS TLS 校验可配。
+- **灵活对接各类 CAS / Adapts to any CAS**：验证端点、属性字段、返回格式（原生 XML 或 JSON 包裹的 XML）、TLS/CA 全部配置化——按客户 CAS 协议规范定制，无需改代码。
+- **无状态、可横扩 / Stateless**：自包含签名令牌，多节点负载均衡下无需共享会话。
+- **全链路可观测 / Observable**：DEBUG 级记录完整请求/响应，错误页只显示失败环节，并常驻显示 Build commit 与日志级别，便于确认部署是否生效。
 
 ---
 
 ## 方案对比 / Schemes
 
-| 方案 / Scheme | 目录 / Directory | Artifactory | 插件 / Plugin | 前端改动 / Frontend patch | 推荐度 / Recommended |
-|---|---|---|---|---|---|
-| SAML（7.x） | [`sso-middleware-saml/`](sso-middleware-saml/) | 7.x | 无 / None | 无 / None | ⭐⭐⭐ 首选 |
-| SAML（6.x） | [`sso-middleware-saml_v6/`](sso-middleware-saml_v6/) | 6.x | 无 / None | 无 / None | ⭐⭐⭐ 6.x 首选 |
-| OAuth / OIDC | [`sso-middleware-oauth/`](sso-middleware-oauth/) | 7.x | 无 / None | 无 / None | ⭐⭐ 备选 |
-| Realm 插件 | [`sso-middleware-realm/`](sso-middleware-realm/) | 7.x | Groovy realm | 有 / Yes | ⭐ 历史参考 / Legacy |
+不同 Artifactory 版本走不同的接入协议，四套方案共用同一套 CAS 对接逻辑。
 
-**选型建议 / Selection guide**
+| 方案 / Scheme | 目录 / Directory | Artifactory | 接入方式 / Integration | 推荐度 / Recommended |
+|---|---|---|---|---|
+| SAML（7.x） | [`sso-middleware-saml/`](sso-middleware-saml/) | 7.x | SAML 2.0 IdP，断言验签 | ⭐⭐⭐ 首选 |
+| SAML（6.x） | [`sso-middleware-saml_v6/`](sso-middleware-saml_v6/) | 6.x | SAML 2.0 IdP（6.23.7 适配） | ⭐⭐⭐ 6.x 首选 |
+| OAuth / OIDC | [`sso-middleware-oauth/`](sso-middleware-oauth/) | 7.x | OIDC Provider | ⭐⭐ 备选 |
+| Realm 插件 | [`sso-middleware-realm/`](sso-middleware-realm/) | 7.x | Groovy realm + 前端补丁 | ⭐ 历史参考 / Legacy |
 
-- 新部署优先 SAML：标准协议、强制验签、安全性最好 / Prefer SAML for new deployments: standard protocol, signature verification, best security
-- OAuth 配置更简单，但依赖 Artifactory 内部端点且 `id_token` 不验签 / OAuth is simpler but relies on internal endpoints and does not verify `id_token`
-- Realm 方案需改前端 JS，升级兼容性差，仅作历史参考 / Realm requires frontend JS patching and breaks on upgrades — legacy only
+**怎么选 / Which to pick**
+
+- 新部署优先 SAML：标准协议、强制验签、升级免补丁。/ Prefer SAML for new deployments: standard protocol, signed assertions, upgrade-safe.
+- OAuth 配置更简单，但依赖 Artifactory 内部端点，且 `id_token` 不验签。/ OAuth is simpler but relies on internal endpoints and does not verify `id_token`.
+- Realm 方案只是历史参考——它正是本项目要替换掉的那类实现。/ Realm is kept only as a reference — it is exactly the kind of implementation this project replaces.
 
 ---
 
@@ -54,13 +65,12 @@ nginx (统一域名 / single domain)
     ├── /sso/*        → SSO Middleware (127.0.0.1:9002)
     │                       │
     │                       ├── serviceValidate ──► CAS Server
-    │                       └── 签发令牌 / sign token
+    │                       └── 校验票据、签发断言/令牌
     └── /*            → Artifactory (8081/8082)
-                            │
-                            └── 原生 SSO 验证 / native SSO verification
+                            └── 由自带认证协议完成登录
 ```
 
-登录链 / Login flow:
+登录链（以 SAML 为例）/ Login flow (SAML):
 
 ```text
 Browser → Artifactory → /sso/saml/sso (middleware) → CAS login
@@ -87,8 +97,8 @@ openssl req -x509 -newkey rsa:2048 -keyout saml.key -out saml.crt \
 
 # 4. 配置（模板在 secrets/）/ Configure (template in secrets/)
 cp secrets/config.json.example /etc/sso-middleware/config.json
-# 编辑 public_base_url / cas_* / saml_* 等字段
-# Edit public_base_url / cas_* / saml_* fields
+# 按客户 CAS 协议规范填 public_base_url / cas_* / saml_* 等字段
+# Fill public_base_url / cas_* / saml_* per your CAS spec
 
 # 5. 编译部署 / Build and deploy
 cd sso-middleware
@@ -155,16 +165,26 @@ MIT — 详见 [LICENSE](LICENSE)。
 
 ## English
 
-### Overview
+### Why
 
-A lightweight Go middleware bridging Artifactory and enterprise CAS. It impersonates an authentication provider Artifactory natively supports (OIDC Provider / SAML IdP / Realm), keeping the browser-to-Artifactory chain native. Recommended schemes require zero frontend patching.
+The usual way to connect Artifactory to enterprise CAS is a custom realm plugin plus patched frontend JS. It works, but breaks on upgrades, scatters auth logic across Groovy, JavaScript and nginx, and needs a code change for every new CAS.
+
+This project drops the realm plugin entirely. A small Go service handles CAS integration and ticket validation, then hands the user to Artifactory via a protocol it already supports. Adapting to a new CAS is mostly configuration — endpoints, attributes and response format per that site's spec.
+
+### What it does
+
+- **No realm plugin** — no Groovy, no frontend patching, upgrade-safe.
+- **Secure login flow** — one-time ticket validation, state replay protection, signed assertions/tokens, rate limiting, configurable CAS TLS verification.
+- **Adapts to any CAS** — validation endpoint, attribute names, response format (plain XML or JSON-wrapped XML) and TLS/CA are all configurable per the customer's CAS spec.
+- **Stateless** — self-contained signed tokens, safe behind a load balancer.
+- **Observable** — DEBUG-level full request/response dumps, an error page showing only the failing step, and an always-on Build commit + log level so you can confirm a deployment took effect.
 
 ### Schemes
 
 - **SAML 7.x** (`sso-middleware-saml/`) — standard protocol, signed assertions, recommended
 - **SAML 6.x** (`sso-middleware-saml_v6/`) — Artifactory 6.x variant, end-to-end verified on 6.23.7
 - **OAuth/OIDC** (`sso-middleware-oauth/`) — simpler setup, no `id_token` verification
-- **Realm** (`sso-middleware-realm/`) — legacy, requires frontend JS patching
+- **Realm** (`sso-middleware-realm/`) — legacy reference, the approach this project replaces
 
 ### Quick start
 

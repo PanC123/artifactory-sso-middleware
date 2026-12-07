@@ -4,18 +4,24 @@
 
 ---
 
-## 简介
+## 定位
 
-中台伪装成 SAML 2.0 IdP，Artifactory 作为 SP 用原生 SAML SSO 对接，后端桥接 CAS。零插件、零前端改动。
+用 SAML 2.0 把 Artifactory 7.x 接入企业 CAS：中台充当 IdP，Artifactory 作为 SP。不装 realm 插件、不改前端磁盘文件，登录走 Artifactory 自带的 SAML 协议，认证逻辑集中在服务端。
 
-- 签名：X.509 证书 + exclusive c14n（OpenSAML 兼容）
-- ACS 校验：只校验 scheme + hostname，兼容 7.x 路径差异
-- 邮箱：从 CAS attributes 取，按候选字段名依次尝试
-- 全自动跳：服务端调 `loginRelatedData` 拿 SP 生成的 AuthnRequest
+这是新部署的**首选方案**——标准协议、断言强制验签、升级免补丁。6.x 请用 [sso-middleware-saml_v6](../sso-middleware-saml_v6/)。
 
-## 何时使用
+## 安全设计
 
-Artifactory 7.x 且希望标准协议、强验签、升级免补丁。6.x 请用 sso-middleware-saml_v6。
+- **票据校验**：CAS ticket 一次性核验，防重放
+- **断言签名**：X.509 证书 + exclusive c14n（OpenSAML 兼容），对 Assertion 签名而非仅 Response
+- **回调收敛**：ACS 只校验 scheme + hostname，兼容 7.x 路径差异
+- **邮箱映射**：从 CAS attributes 按候选字段名依次尝试，字段名可用配置适配各家 CAS
+- **限流与 TLS**：请求限流、CAS TLS 校验/CA 均可配置
+- **可观测**：DEBUG 记录完整出站请求/响应，错误页只显示失败环节
+
+## 对接不同 CAS
+
+验证端点、ticket/service 参数、邮箱属性字段、返回格式（原生 XML 或 JSON 包裹的 XML）、TLS/CA 全部走配置。换一家 CAS 通常只改 `config.json`，按对方协议规范填写即可，无需改代码。详见 [CAS 接口规范](../docs/CAS-API.md)。
 
 ## 端点
 
@@ -33,7 +39,7 @@ Artifactory 7.x 且希望标准协议、强验签、升级免补丁。6.x 请用
 - 签名必须用 exclusive c14n，否则 OpenSAML 验签 digest 不一致
 - Assertion 必须签名（不能只签 Response）
 - 自动提交表单字段需 HTML 转义
-- 老用户从 realm 方案迁移需先在 profile 页解绑或删旧账号
+- 从 realm 方案迁移的老用户需先在 profile 页解绑或删旧账号
 
 ## 文档
 
@@ -47,16 +53,22 @@ Artifactory 7.x 且希望标准协议、强验签、升级免补丁。6.x 请用
 
 ### Overview
 
-The middleware impersonates a SAML 2.0 IdP; Artifactory acts as the SP with native SAML SSO, bridged to CAS. No plugin, no frontend patching.
+Connect Artifactory 7.x to enterprise CAS over SAML 2.0: the middleware acts as IdP, Artifactory as SP. No realm plugin, no frontend patching — login uses Artifactory's built-in SAML protocol while auth logic stays server-side.
 
-- Signing: X.509 certificate + exclusive c14n (OpenSAML compatible)
-- ACS validation: scheme + hostname only, tolerant of path differences
-- Email: first non-empty CAS attribute from candidate names
-- Auto-login: server-side `loginRelatedData` to obtain the SP-generated AuthnRequest
+This is the **recommended** scheme for new deployments: standard protocol, signed assertions, upgrade-safe. For 6.x use [sso-middleware-saml_v6](../sso-middleware-saml_v6/).
 
-### When to use
+### Security design
 
-Artifactory 7.x deployments wanting a standard protocol, strong signature verification, and upgrade-safe setup. For 6.x use `sso-middleware-saml_v6`.
+- **Ticket validation** — one-time CAS ticket check, replay-safe
+- **Signed assertions** — X.509 + exclusive c14n (OpenSAML compatible); signs the Assertion, not only the Response
+- **Constrained ACS** — validates scheme + hostname only, tolerant of 7.x path differences
+- **Email mapping** — first non-empty CAS attribute from configurable candidate names, adaptable per CAS
+- **Rate limiting & TLS** — request throttling and CAS TLS/CA verification are configurable
+- **Observability** — DEBUG full outbound dumps, error page shows only the failing step
+
+### Adapting to different CAS systems
+
+Validation endpoint, ticket/service parameters, email attribute names, response format (plain XML or JSON-wrapped XML) and TLS/CA are all config-driven. Switching CAS usually means editing `config.json` per its spec — no code changes. See [CAS API](../docs/CAS-API.md).
 
 ### Endpoints
 
@@ -75,7 +87,6 @@ Artifactory 7.x deployments wanting a standard protocol, strong signature verifi
 - The Assertion itself must be signed (not only the Response)
 - HTML-escape auto-post form fields
 - Users migrating from the Realm scheme must unbind or delete old accounts first
-
 
 ### Documentation
 
