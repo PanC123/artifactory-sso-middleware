@@ -7,9 +7,9 @@ import (
 )
 
 func TestNormalizeCASBody(t *testing.T) {
-	rawXML := `<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationSuccess><cas:user>clzhu4</cas:user></cas:authenticationSuccess></cas:serviceResponse>`
+	rawXML := `<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationSuccess><cas:user>testuser</cas:user></cas:authenticationSuccess></cas:serviceResponse>`
 	// 客户现场格式：JSON 字符串包裹 XML（Go 字符串字面量里用 \" 表示内部的引号）
-	jsonWrapped := "\"<cas:serviceResponse xmlns:cas=\\\"http://www.yale.edu/tp/cas\\\"><cas:authenticationSuccess><cas:user>clzhu4</cas:user></cas:authenticationSuccess></cas:serviceResponse>\""
+	jsonWrapped := "\"<cas:serviceResponse xmlns:cas=\\\"http://www.yale.edu/tp/cas\\\"><cas:authenticationSuccess><cas:user>testuser</cas:user></cas:authenticationSuccess></cas:serviceResponse>\""
 
 	cases := []struct {
 		name, input, want string
@@ -30,15 +30,15 @@ func TestNormalizeCASBody(t *testing.T) {
 }
 
 func TestNormalizeCASBodyThenUnmarshal(t *testing.T) {
-	jsonWrapped := "\"<cas:serviceResponse xmlns:cas=\\\"http://www.yale.edu/tp/cas\\\"><cas:authenticationSuccess><cas:user>clzhu4</cas:user></cas:authenticationSuccess></cas:serviceResponse>\""
+	jsonWrapped := "\"<cas:serviceResponse xmlns:cas=\\\"http://www.yale.edu/tp/cas\\\"><cas:authenticationSuccess><cas:user>testuser</cas:user></cas:authenticationSuccess></cas:serviceResponse>\""
 	var parsed casServiceResponse
 	if err := xml.Unmarshal(normalizeCASBody([]byte(jsonWrapped)), &parsed); err != nil {
 		t.Fatalf("JSON 包裹的 CAS 响应解包后应能解析: %v", err)
 	}
-	if parsed.Success == nil || parsed.Success.User != "clzhu4" {
+	if parsed.Success == nil || parsed.Success.User != "testuser" {
 		t.Fatalf("user 解析错误: %+v", parsed.Success)
 	}
-	if !strings.Contains(string(normalizeCASBody([]byte(jsonWrapped))), "<cas:user>clzhu4</cas:user>") {
+	if !strings.Contains(string(normalizeCASBody([]byte(jsonWrapped))), "<cas:user>testuser</cas:user>") {
 		t.Fatal("解包后应包含用户节点")
 	}
 }

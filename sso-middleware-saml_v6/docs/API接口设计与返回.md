@@ -1,4 +1,21 @@
-# 接口设计与返回（SAML IdP 方案）
+# SAML Middleware — API Reference
+
+**中文正文见下方 / Chinese content follows** · [Overview](#english)
+
+> Endpoint contracts for the SAML IdP middleware.
+
+<a name="english"></a>
+
+## English overview
+
+All endpoints are served under `/sso` via nginx reverse proxy. Key endpoints: `/sso/saml/sso` (AuthnRequest entry), `/sso/saml/acs` (CAS callback and SAML Response POST), `/sso/saml/metadata`, `/sso/saml/slo`, `/sso/logout`, `/sso/health`.
+
+**Key topics covered below (Chinese)**: endpoint tables, request/response formats, parameter definitions, error codes, and examples.
+
+CAS-side API: [CAS-API.md](../../docs/CAS-API.md).
+
+---
+
 
 中台伪装成 SAML IdP，对 Artifactory（SP）和浏览器提供以下端点。所有端点挂 `/sso` 前缀，经 nginx 反代到中台 9002。CAS 侧接口见仓库根目录 docs/CAS-API.md。
 

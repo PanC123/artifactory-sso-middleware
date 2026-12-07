@@ -1,4 +1,19 @@
-# 接口设计与返回（Realm 插件方案）
+# Realm Plugin Middleware — API Reference (Legacy)
+
+**中文正文见下方 / Chinese content follows** · [Overview](#english)
+
+> Endpoint contracts for the legacy Realm scheme.
+
+<a name="english"></a>
+
+## English overview
+
+All endpoints are served under `/sso`: `/sso` (CAS callback), `/sso/logout`, `/sso/login-related`, `/sso/health`.
+
+**Key topics covered below (Chinese)**: endpoint tables, token format, request/response formats, and error codes.
+
+---
+
 
 中台把 CAS 认证转换成 Artifactory 内部登录，配合自定义 realm 插件验签建号。以下是对浏览器和前端暴露的端点。CAS 侧接口见仓库根目录 docs/CAS-API.md。
 

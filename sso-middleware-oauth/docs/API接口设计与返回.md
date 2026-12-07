@@ -1,4 +1,19 @@
-# 接口设计与返回（OAuth/OIDC Provider 方案）
+# OAuth Middleware — API Reference
+
+**中文正文见下方 / Chinese content follows** · [Overview](#english)
+
+> Endpoint contracts for the OAuth/OIDC middleware.
+
+<a name="english"></a>
+
+## English overview
+
+All endpoints are served under `/sso`. Key endpoints: `/sso/oauth/authorize` (redirect to CAS), `/sso/oauth/token` (code to access token + id_token), `/sso/oauth/userinfo` (verified user info), `/sso` (CAS callback issuing code), `/sso/logout`, `/sso/health`.
+
+**Key topics covered below (Chinese)**: endpoint tables, request/response formats, token and authorization code lifecycle, error codes, and examples.
+
+---
+
 
 中台伪装成 OIDC Provider，Artifactory 用原生 OAuth SSO 对接。以下是对 Artifactory 和浏览器暴露的端点。CAS 侧接口见仓库根目录 docs/CAS-API.md。
 
